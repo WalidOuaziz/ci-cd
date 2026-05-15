@@ -1,0 +1,53 @@
+# Docker ignore file
+# Specifies files/directories Docker should not include in build context
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+README.md
+docs/
+*.md
+
+# GitHub Actions
+.github/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Scripts (optional - only if not needed in container)
+scripts/
+
+# Python
+__pycache__/
+*.py[cod]
+.env
+.venv
+
+# Node
+node_modules/
+npm-debug.log
+
+# CI/CD
+.circleci/
+.travis.yml
+azure-pipelines.yml
+
+# Testing
+test/
+tests/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/

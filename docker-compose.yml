@@ -1,0 +1,52 @@
+# Docker Compose configuration for GeoServer GIS infrastructure
+# This file defines the services needed to run GeoServer locally
+# Usage: docker-compose up -d
+
+version: '3.8'
+
+services:
+  # GeoServer - Open source geospatial data server
+  # Exposes WMS, WFS, and WCS services for serving geospatial data
+  geoserver:
+    # Using the official GeoServer Docker image
+    # Tag '2.23.0' is a stable, long-term supported version
+    image: geoserver:2.23.0
+    
+    # Container name for easy reference
+    container_name: geoserver-app
+    
+    # Port mapping: host_port:container_port
+    # Access GeoServer web interface at http://localhost:8080/geoserver
+    ports:
+      - "8080:8080"
+    
+    # Environment variables for GeoServer configuration
+    environment:
+      # Java heap memory allocation
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      
+      # GeoServer admin password (change in production!)
+      GEOSERVER_ADMIN_PASSWORD: "geoserver"
+    
+    # Volume mounts for data persistence
+    # This ensures data survives container restarts
+    volumes:
+      # Mount GeoServer data directory to host machine
+      - geoserver_data:/opt/geoserver_data/data
+    
+    # Health check to verify container is working
+    # Runs curl every 30 seconds to check if GeoServer is responding
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/geoserver/web/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    
+    # Restart policy for container
+    restart: unless-stopped
+
+# Named volume for persistent GeoServer data storage
+volumes:
+  geoserver_data:
+    driver: local

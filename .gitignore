@@ -1,0 +1,50 @@
+# Git ignore file for GeoServer CI/CD project
+# Specifies files and directories Git should not track
+
+# Docker-related files
+# Volume data and logs should not be committed
+docker-volumes/
+*.log
+docker-compose.override.yml
+
+# IDE and Editor files
+# Common editor configurations to ignore
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.venv
+venv/
+ENV/
+
+# Node.js modules
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+
+# Local development files
+local.env
+.secrets
+*.pem

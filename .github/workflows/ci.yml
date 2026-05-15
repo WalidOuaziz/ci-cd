@@ -1,0 +1,144 @@
+# GitHub Actions CI/CD Pipeline for GeoServer GIS Infrastructure
+# This workflow automatically tests the GeoServer Docker container on every push
+# Trigger: Any push to the main branch
+
+name: GeoServer CI/CD Pipeline
+
+# Trigger configuration - runs on these events
+on:
+  # Trigger on any push to main branch
+  push:
+    branches:
+      - main
+      - master
+  
+  # Trigger on pull requests to main branch
+  pull_request:
+    branches:
+      - main
+      - master
+  
+  # Allow manual trigger from GitHub Actions UI
+  workflow_dispatch:
+
+jobs:
+  # Job 1: Build and Test
+  # Validates Docker Compose configuration and runs tests
+  test:
+    # Run on GitHub's Ubuntu runner (Linux environment)
+    runs-on: ubuntu-latest
+    
+    # Job timeout - fail if job takes longer than 10 minutes
+    timeout-minutes: 10
+    
+    steps:
+      # Step 1: Checkout repository code
+      # This downloads your repository into the workflow environment
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Step 2: Validate Docker Compose file
+      # Ensures docker-compose.yml syntax is correct before running
+      - name: Validate Docker Compose configuration
+        run: docker-compose config > /dev/null
+      
+      # Step 3: Start Docker Compose services
+      # Launches GeoServer container in the background
+      - name: Start GeoServer container
+        run: docker-compose up -d
+      
+      # Step 4: Wait for GeoServer to be ready
+      # Gives the container time to fully initialize
+      # Timeout: 120 seconds (2 minutes)
+      - name: Wait for GeoServer startup
+        run: |
+          timeout 120 bash -c '
+          until curl -f http://localhost:8080/geoserver/web/ > /dev/null 2>&1; do
+            echo "Waiting for GeoServer to start..."
+            sleep 5
+          done
+          echo "GeoServer is up and running!"
+          '
+      
+      # Step 5: Test 1 - Verify container is running
+      # Checks that the Docker container is in a healthy state
+      - name: Test - Container running
+        run: |
+          CONTAINER_STATUS=$(docker ps --filter "name=geoserver-app" --format "{{.Status}}")
+          echo "Container Status: $CONTAINER_STATUS"
+          if [[ $CONTAINER_STATUS == *"Up"* ]]; then
+            echo "✓ Container is running successfully"
+          else
+            echo "✗ Container failed to start"
+            docker logs geoserver-app
+            exit 1
+          fi
+      
+      # Step 6: Test 2 - HTTP health check
+      # Verifies that GeoServer web interface is reachable
+      - name: Test - HTTP endpoint health check
+        run: |
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/geoserver/web/)
+          echo "HTTP Response Code: $RESPONSE"
+          if [[ $RESPONSE == "200" ]]; then
+            echo "✓ GeoServer web interface is reachable (HTTP 200)"
+          else
+            echo "✗ Unexpected HTTP response: $RESPONSE"
+            exit 1
+          fi
+      
+      # Step 7: Test 3 - Verify GeoServer API endpoint
+      # Checks that the REST API is accessible
+      - name: Test - GeoServer REST API availability
+        run: |
+          RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/geoserver/rest/)
+          echo "REST API Response Code: $RESPONSE"
+          if [[ $RESPONSE == "401" ]]; then
+            echo "✓ GeoServer REST API is accessible (requires authentication as expected)"
+          elif [[ $RESPONSE == "200" ]]; then
+            echo "✓ GeoServer REST API is accessible (HTTP 200)"
+          else
+            echo "✗ Unexpected REST API response: $RESPONSE"
+            exit 1
+          fi
+      
+      # Step 8: Display container logs for debugging
+      # Helpful for troubleshooting if tests fail
+      - name: Display GeoServer logs
+        if: always()
+        run: |
+          echo "=== GeoServer Container Logs ==="
+          docker logs geoserver-app || true
+      
+      # Step 9: Cleanup - Stop and remove containers
+      # Cleans up after tests to free resources
+      - name: Cleanup
+        if: always()
+        run: docker-compose down
+
+  # Job 2: Linting and Validation
+  # Checks code quality and file format
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Check if important files exist
+      - name: Validate required files exist
+        run: |
+          echo "Checking for required files..."
+          test -f docker-compose.yml && echo "✓ docker-compose.yml exists" || (echo "✗ docker-compose.yml missing" && exit 1)
+          test -f README.md && echo "✓ README.md exists" || (echo "✗ README.md missing" && exit 1)
+          test -f .gitignore && echo "✓ .gitignore exists" || (echo "✗ .gitignore missing" && exit 1)
+
+# Workflow summary:
+# 1. Code is pushed to GitHub
+# 2. GitHub Actions automatically triggers this workflow
+# 3. Two jobs run in parallel (test and lint)
+# 4. Test job: Validates, builds, and tests the Docker container
+# 5. Lint job: Validates file structure and configuration
+# 6. Results are reported and visible in the GitHub UI
+# 7. Pull requests must pass all checks before merging
